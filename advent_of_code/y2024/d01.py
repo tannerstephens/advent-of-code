@@ -5,9 +5,7 @@ from garland import BaseSolution, PuzzleInput
 
 
 class Solution(BaseSolution):
-    PART2_DEPENDS_ON_PART1 = True
-
-    def part1(self, puzzle_input: PuzzleInput):
+    def init(self, puzzle_input):
         self.left = []
         self.right = []
 
@@ -18,10 +16,11 @@ class Solution(BaseSolution):
         self.left.sort()
         self.right.sort()
 
+    def part1(self, puzzle_input: PuzzleInput):
         s = 0
 
         for a, b in zip(self.left, self.right):
-            s += abs(a-b)
+            s += abs(a - b)
 
         return s
 
@@ -30,6 +29,6 @@ class Solution(BaseSolution):
         s = 0
 
         for a in self.left:
-            s += (a * c[a])
+            s += a * c[a]
 
         return s

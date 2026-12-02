@@ -8,10 +8,11 @@ from timeit import default_timer
 from typing import Literal
 
 from .base_solution import BaseSolution
-from .input_fetcher import InputFetcher
+from .input_fetcher import InputFetcher, TooEarlyException
 from .puzzle_input import PuzzleInput
 
-DAY_TEMPLATE = Path(__file__).parent.resolve() / '_templates' / 'day_template.py'
+DAY_TEMPLATE = Path(__file__).parent.resolve() / "_templates" / "day_template.py"
+
 
 class Runner:
     def __init__(self, solutions_package: str = "advent_of_code"):
@@ -83,10 +84,14 @@ class Runner:
     ) -> float:
         day_solution = self._load_day(year, day)
 
-        if puzzle_input:
-            puzzle_input = PuzzleInput(puzzle_input)
-        else:
-            puzzle_input = PuzzleInput.from_day(year, day)
+        try:
+            if puzzle_input:
+                puzzle_input = PuzzleInput(puzzle_input)
+            else:
+                puzzle_input = PuzzleInput.from_day(year, day)
+        except TooEarlyException:
+            print("Puzzle input not yet available, too early")
+            return
 
         padding = " " * pad
 
@@ -94,13 +99,22 @@ class Runner:
 
         part1_time = part2_time = 0
 
+        _, init_time = self._time_method(day_solution.init, puzzle_input)
+
         if part is None or part == 1 or day_solution.PART2_DEPENDS_ON_PART1:
             part1_res, part1_time = self._time_method(day_solution.part1, puzzle_input)
+
+            part1_time += init_time
+
             print(f"{padding}  Part 1 - ({part1_time:.2f} ms)")
             print(self._left_pad(str(part1_res), 4 + pad), "\n")
 
         if part is None or part == 2:
             part2_res, part2_time = self._time_method(day_solution.part2, puzzle_input)
+
+            if part == 2:
+                part2_time += init_time
+
             print(f"{padding}  Part 2 - ({part2_time:.2f} ms)")
             print(self._left_pad(str(part2_res), 4 + pad), "\n")
 
@@ -125,8 +139,11 @@ class Runner:
     def _init_year(self, year: int) -> None:
         year_path = self._year_path(year)
 
-        year_path.mkdir(exist_ok=True)
-        (year_path / "__init__.py").touch()
+        if not year_path.exists():
+            year_path.mkdir(exist_ok=True)
+            (year_path / "__init__.py").touch()
+
+            print(f"Created new puzzle directory `y{year}`")
 
     def _init_day(self, year: int, day: int, force=False) -> None:
         self._init_year(year)
@@ -138,11 +155,15 @@ class Runner:
 
         copy(DAY_TEMPLATE, day_path)
 
+        print(f"Created new puzzle file `y{year}/d{day:>02}.py`")
+
     def _get_latest_year(self) -> int:
         return max(int(path.name[-4:]) for path in self.solutions_package_path.glob("y*"))
 
     def _get_all_days(self, year) -> list[int]:
-        return [int(path.name[-5:-3]) for path in self.solutions_package_path.glob(f"y{year}/d*.py")]
+        return [
+            int(path.name[-5:-3]) for path in self.solutions_package_path.glob(f"y{year}/d*.py")
+        ]
 
     def _get_latest_day(self, year) -> int | None:
         if days := self._get_all_days(year):
@@ -168,7 +189,6 @@ class Runner:
         print(f"Total Time - {total_time:.2f} ms ({total_time / (len(days)*2):.2f} ms / part)")
 
         return total_time
-
 
     def run(self):
         year = self.args.year or self._get_latest_year()

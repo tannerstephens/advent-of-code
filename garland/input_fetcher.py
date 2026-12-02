@@ -7,6 +7,10 @@ from time import sleep, time
 import requests
 
 
+class TooEarlyException(Exception):
+    pass
+
+
 class InputFetcher:
     DEFAULT_CACHE_LOCATION = Path.home().resolve() / ".aoc"
 
@@ -106,8 +110,7 @@ class InputFetcher:
             return cache
 
         if not self.input_available(year, day):
-            print("No puzzle input yet!")
-            return None
+            raise TooEarlyException()
 
         self._wait_for_rate_limit()
 
